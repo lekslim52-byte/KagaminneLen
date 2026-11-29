@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Новая запись</title>
+<style>
+:root{--bg:#161225;--card:#211a38;--line:#3a2e5c;--text:#ece6ff;--muted:#a79ccb;--acc:#f2b8a0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 18px}
+h1{font:700 2rem Georgia,serif;margin:0 0 16px}
+fieldset{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0 0 18px;padding:14px 16px}
+legend{padding:0 6px;color:var(--muted)}
+label{display:block;margin:10px 0 4px}
+input[type=text],input[type=password],textarea{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+textarea{min-height:160px;resize:vertical}
+button{font:inherit;cursor:pointer;background:var(--acc);color:#2a1630;border:0;border-radius:10px;padding:10px 22px;font-weight:600}
+button:disabled{opacity:.5;cursor:wait}
+#msg{margin-top:14px;min-height:1.5em}
+.err{color:#ff9a9a}.ok{color:#9ad8a0}
+small{color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Новая запись</h1>
+
+<fieldset>
+  <legend>Подключение к GitHub (один раз)</legend>
+  <label for="owner">Имя аккаунта GitHub</label>
+  <input id="owner" type="text" autocomplete="off">
+  <label for="repo">Название репозитория</label>
+  <input id="repo" type="text" value="KagaminneLen" autocomplete="off">
+  <label for="token">Токен доступа</label>
+  <input id="token" type="password" autocomplete="off">
+  <small>Токен хранится только в этом браузере. Никому его не показывай.</small>
+</fieldset>
+
+<form id="f">
+  <label for="title">Заголовок (можно пустой)</label>
+  <input id="title" type="text">
+  <label for="text">Текст</label>
+  <textarea id="text"></textarea>
+  <label for="files">Фото и видео</label>
+  <input id="files" type="file" accept="image/*,video/*" multiple>
+  <label><input id="pin" type="checkbox"> Закрепить как анонс (прошлый закреплённый откроется)</label>
+  <p><button id="go" type="submit">Опубликовать</button></p>
+  <div id="msg" role="status"></div>
+</form>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+["owner","repo","token"].forEach(k => { const v = localStorage.getItem("gh_"+k); if(v) $(k).value = v; });
+
+const msg = (t, cls="") => { $("msg").className = cls; $("msg").textContent = t; };
+const b64 = buf => { let s="", b=new Uint8Array(buf); for(let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(s); };
+const utf8b64 = str => b64(new TextEncoder().encode(str));
+const fromB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,"")), c => c.charCodeAt(0)));
+
+async function gh(path, opt={}){
+  const r = await fetch(`https://api.github.com/repos/${$("owner").value.trim()}/${$("repo").value.trim()}/contents/${path}`, {...opt,
+    headers:{Authorization:"Bearer "+$("token").value.trim(), Accept:"application/vnd.github+json", ...(opt.headers||{})}});
+  if(!r.ok && !(opt.allow404 && r.status===404)) throw new Error("GitHub ответил "+r.status+(r.status===401?": проверь токен":r.status===404?": проверь имя аккаунта и репозитория":r.status===422?": файл с таким именем уже есть":""));
+  return r;
+}
+
+$("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  if(!$("owner").value.trim() || !$("repo").value.trim() || !$("token").value.trim()){ msg("Заполни имя аккаунта, репозиторий и токен.","err"); return; }
+  if(!$("title").value.trim() && !$("text").value.trim() && !$("files").files.length){ msg("Добавь заголовок, текст или файл.","err"); return; }
+  ["owner","repo","token"].forEach(k => localStorage.setItem("gh_"+k, $(k).value.trim()));
+  $("go").disabled = true;
+  try{
+    const id = Date.now().toString(36), media = [];
+    for(const f of $("files").files){
+      if(f.size > 95*1024*1024) throw new Error(`«${f.name}» больше 95 МБ. Залей такое видео на YouTube.`);
+      msg("Загружаю «"+f.name+"»…");
+      const safe = f.name.replace(/[^\w.\-]+/g,"_");
+      const path = `media/${id}-${safe}`;
+      await gh(path, {method:"PUT", body:JSON.stringify({message:"Файл: "+safe, content:b64(await f.arrayBuffer())})});
+      media.push({type:f.type.startsWith("video")?"video":"image", src:path});
+    }
+    msg("Сохраняю запись…");
+    const cur = await (await gh("posts.json")).json();
+    const posts = JSON.parse(fromB64(cur.content));
+    const pinned = $("pin").checked;
+    if(pinned) posts.forEach(p => p.pinned = false);
+    posts.push({id, date:new Date().toISOString().slice(0,10), title:$("title").value.trim(), text:$("text").value.trim(), pinned, media});
+    await gh("posts.json", {method:"PUT", body:JSON.stringify({message:"Новая запись", content:utf8b64(JSON.stringify(posts,null,2)), sha:cur.sha})});
+    msg("Опубликовано. На сайте запись появится через 1–2 минуты.","ok");
+    $("f").reset();
+  }catch(err){ msg(err.message,"err"); }
+  $("go").disabled = false;
+});
+</script>
+</body>
+</html>

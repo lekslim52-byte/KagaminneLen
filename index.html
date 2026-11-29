@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лен · записи</title>
+<style>
+:root{--bg:#161225;--card:#211a38;--line:#3a2e5c;--text:#ece6ff;--muted:#a79ccb;--acc:#f2b8a0;--acc2:#9ad8cf;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 "Segoe UI",system-ui,sans-serif;
+ background-image:radial-gradient(ellipse at 15% -10%,#2d2056 0,transparent 55%)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:6px}
+header,main{max-width:720px;margin:0 auto;padding:0 18px}
+header{padding-top:40px;padding-bottom:8px}
+h1{font:700 clamp(2.2rem,7vw,3.2rem)/1.05 Georgia,"Palatino Linotype",serif;margin:0 0 6px}
+.tag{color:var(--muted);margin:0 0 20px}
+#q{width:100%;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit}
+.post{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:18px 0}
+.post.pin{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.pinlabel{color:var(--acc);font-size:.9rem;margin:0 0 6px}
+.post h2{font:700 1.5rem Georgia,serif;margin:0 0 4px}
+time{color:var(--muted);font-size:.9rem}
+.post p{margin:12px 0;white-space:pre-wrap;max-width:62ch}
+.post img,.post video{max-width:100%;border-radius:10px;margin:8px 0;display:block}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.bar button{font:inherit;cursor:pointer;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+.bar button:hover{border-color:var(--acc)}
+.bar button.mine{border-color:var(--acc2);background:#2a2a47}
+.cm{margin-top:12px}
+.empty{color:var(--muted);text-align:center;padding:40px 0}
+footer{max-width:720px;margin:30px auto;padding:0 18px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>Лен</h1>
+  <p class="tag">Анонсы, заметки, видео и фото. Всё, что я делаю, здесь.</p>
+  <input id="q" type="search" placeholder="Поиск по записям" aria-label="Поиск по записям">
+</header>
+<main id="feed" aria-live="polite"><p class="empty">Загружаю записи…</p></main>
+<footer>KagaminneLen</footer>
+
+<script>
+/* ===== НАСТРОЙКИ (заполняются один раз, см. README) ===== */
+const CONFIG = {
+  supabaseUrl: "",      // https://xxxx.supabase.co
+  supabaseKey: "",      // anon public key
+  giscus: { repo:"", repoId:"", category:"Comments", categoryId:"" }
+};
+const EMOJI = ["❤️","🔥","😂","✨"];
+let posts = [], counts = {};
+const mine = JSON.parse(localStorage.getItem("mine") || "{}");
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = d => new Date(d).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
+const sb = (path, opt={}) => fetch(CONFIG.supabaseUrl + "/rest/v1/" + path, {...opt,
+  headers:{apikey:CONFIG.supabaseKey, Authorization:"Bearer "+CONFIG.supabaseKey, "Content-Type":"application/json", ...(opt.headers||{})}});
+
+async function load(){
+  try{
+    posts = await (await fetch("posts.json?"+Date.now())).json();
+    if(CONFIG.supabaseUrl){
+      const rows = await (await sb("reactions?select=post_id,emoji")).json();
+      rows.forEach(r => { counts[r.post_id+r.emoji] = (counts[r.post_id+r.emoji]||0)+1; });
+    }
+  }catch(e){ document.getElementById("feed").innerHTML = '<p class="empty">Не удалось загрузить записи. Обнови страницу.</p>'; return; }
+  render();
+}
+
+function render(){
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  let list = posts.filter(p => (p.title+" "+p.text).toLowerCase().includes(q));
+  list.sort((a,b) => (b.pinned?1:0)-(a.pinned?1:0) || new Date(b.date)-new Date(a.date));
+  const feed = document.getElementById("feed");
+  if(!list.length){ feed.innerHTML = '<p class="empty">'+(q?"Ничего не найдено.":"Записей пока нет.")+'</p>'; return; }
+  feed.innerHTML = list.map(p => `
+    <article class="post${p.pinned?" pin":""}" data-id="${esc(p.id)}">
+      ${p.pinned?'<p class="pinlabel">Закреплённый анонс</p>':""}
+      ${p.title?`<h2>${esc(p.title)}</h2>`:""}
+      <time datetime="${esc(p.date)}">${fmt(p.date)}</time>
+      ${p.text?`<p>${esc(p.text)}</p>`:""}
+      ${(p.media||[]).map(m => m.type==="video"
+        ? `<video controls preload="metadata" src="${esc(m.src)}"></video>`
+        : `<img loading="lazy" src="${esc(m.src)}" alt="${esc(m.alt||"")}">`).join("")}
+      <div class="bar">
+        ${CONFIG.supabaseUrl ? EMOJI.map(e => `<button data-react="${e}" class="${mine[p.id+e]?"mine":""}" aria-label="Реакция ${e}">${e} ${counts[p.id+e]||0}</button>`).join("") : ""}
+        ${CONFIG.giscus.repo ? '<button data-cm>Комментарии</button>' : ""}
+      </div>
+      <div class="cm"></div>
+    </article>`).join("");
+}
+
+document.getElementById("q").addEventListener("input", render);
+document.getElementById("feed").addEventListener("click", async e => {
+  const art = e.target.closest(".post"); if(!art) return;
+  const id = art.dataset.id;
+  if(e.target.dataset.react){
+    const em = e.target.dataset.react, key = id+em;
+    if(mine[key]) return;
+    mine[key] = 1; localStorage.setItem("mine", JSON.stringify(mine));
+    counts[key] = (counts[key]||0)+1; render();
+    sb("reactions", {method:"POST", body:JSON.stringify({post_id:id, emoji:em})});
+  }
+  if(e.target.hasAttribute("data-cm")){
+    const box = art.querySelector(".cm");
+    if(box.firstChild){ box.innerHTML = ""; return; }
+    const g = CONFIG.giscus, s = document.createElement("script");
+    s.src = "https://giscus.app/client.js"; s.async = true; s.crossOrigin = "anonymous";
+    Object.entries({"data-repo":g.repo,"data-repo-id":g.repoId,"data-category":g.category,"data-category-id":g.categoryId,
+      "data-mapping":"specific","data-term":id,"data-reactions-enabled":"0","data-input-position":"top",
+      "data-theme":"dark","data-lang":"ru"}).forEach(([k,v]) => s.setAttribute(k,v));
+    box.appendChild(s);
+  }
+});
+load();
+</script>
+</body>
+</html>
