@@ -5,17 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Лен · записи</title>
 <style>
-:root{--bg:#161225;--card:#211a38;--line:#3a2e5c;--text:#ece6ff;--muted:#a79ccb;--acc:#f2b8a0;--acc2:#9ad8cf;color-scheme:dark}
+:root{--bg:#06120d;--card:#0d221a;--line:#1f4a37;--text:#dcf0e4;--muted:#8fb5a2;--acc:#6fd49a;--acc2:#b6e86f;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 "Segoe UI",system-ui,sans-serif;
- background-image:radial-gradient(ellipse at 15% -10%,#2d2056 0,transparent 55%)}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;color:var(--text);font:17px/1.65 "Segoe UI",system-ui,sans-serif;
+ background:radial-gradient(ellipse at 50% -10%,#10321f 0,transparent 60%),var(--bg)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:6px}
-header,main{max-width:720px;margin:0 auto;padding:0 18px}
-header{padding-top:40px;padding-bottom:8px}
-h1{font:700 clamp(2.2rem,7vw,3.2rem)/1.05 Georgia,"Palatino Linotype",serif;margin:0 0 6px}
+
+/* ===== декор: руки в углах и красные круги ===== */
+.deco{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.corner{position:absolute;width:clamp(170px,30vw,340px);aspect-ratio:1}
+.corner svg{width:100%;height:100%;display:block;overflow:visible}
+.tl{top:0;left:0}
+.tr{top:0;right:0;transform:scaleX(-1)}
+.bl{bottom:0;left:0;transform:scaleY(-1)}
+.br{bottom:0;right:0;transform:scale(-1,-1)}
+.orb{position:absolute;border-radius:50%;
+ background:radial-gradient(circle at 40% 38%,rgba(190,50,55,.75) 0,rgba(130,28,34,.55) 45%,rgba(70,14,20,.25) 70%,transparent 72%);
+ animation:pulse 7s ease-in-out infinite}
+.o1{width:min(30vw,380px);aspect-ratio:1;left:-9vw;top:26%}
+.o2{width:min(20vw,250px);aspect-ratio:1;left:2vw;top:58%;animation-delay:-3s;animation-duration:9s}
+.o3{width:min(30vw,380px);aspect-ratio:1;right:-9vw;top:34%;animation-delay:-2s}
+.o4{width:min(20vw,250px);aspect-ratio:1;right:2vw;top:68%;animation-delay:-5s;animation-duration:10s}
+@keyframes pulse{0%,100%{opacity:.28}50%{opacity:.62}}
+@media (prefers-reduced-motion:reduce){.orb{animation:none;opacity:.4}}
+@media (max-width:760px){.orb{opacity:.25;animation:none}}
+
+/* ===== контент ===== */
+header,main,footer{position:relative;z-index:1;max-width:720px;margin:0 auto;padding-left:18px;padding-right:18px}
+header{padding-top:44px;padding-bottom:8px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{font:700 clamp(2.2rem,7vw,3.2rem)/1.05 Georgia,"Palatino Linotype",serif;margin:0 0 6px;color:#e6f7ec}
 .tag{color:var(--muted);margin:0 0 20px}
+#music{font:inherit;font-size:.9rem;cursor:pointer;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;white-space:nowrap}
+#music:hover{border-color:var(--acc)}
+#music[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 #q{width:100%;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit}
-.post{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin:18px 0}
+.post{background:rgba(13,34,26,.92);border:1px solid var(--line);border-radius:14px;padding:20px;margin:18px 0}
 .post.pin{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
 .pinlabel{color:var(--acc);font-size:.9rem;margin:0 0 6px}
 .post h2{font:700 1.5rem Georgia,serif;margin:0 0 4px}
@@ -25,20 +51,33 @@ time{color:var(--muted);font-size:.9rem}
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .bar button{font:inherit;cursor:pointer;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 12px}
 .bar button:hover{border-color:var(--acc)}
-.bar button.mine{border-color:var(--acc2);background:#2a2a47}
+.bar button.mine{border-color:var(--acc2);background:#14301f}
 .cm{margin-top:12px}
 .empty{color:var(--muted);text-align:center;padding:40px 0}
-footer{max-width:720px;margin:30px auto;padding:0 18px;color:var(--muted);font-size:.85rem}
+footer{margin-top:30px;margin-bottom:30px;color:var(--muted);font-size:.85rem}
 </style>
 </head>
 <body>
+<div class="deco" aria-hidden="true">
+  <div class="orb o1"></div><div class="orb o2"></div>
+  <div class="orb o3"></div><div class="orb o4"></div>
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+</div>
+
 <header>
-  <h1>Лен</h1>
-  <p class="tag">Анонсы, заметки, видео и фото. Всё, что я делаю, здесь.</p>
+  <div class="top">
+    <div>
+      <h1>Лен</h1>
+      <p class="tag">Анонсы, заметки, видео и фото. Всё, что я делаю, здесь.</p>
+    </div>
+    <button id="music" type="button" aria-pressed="false">♪ Музыка</button>
+  </div>
   <input id="q" type="search" placeholder="Поиск по записям" aria-label="Поиск по записям">
 </header>
 <main id="feed" aria-live="polite"><p class="empty">Загружаю записи…</p></main>
 <footer>KagaminneLen</footer>
+<audio id="bgm" src="music.mp3" loop preload="none"></audio>
 
 <script>
 /* ===== НАСТРОЙКИ (заполняются один раз, см. README) ===== */
@@ -48,6 +87,59 @@ const CONFIG = {
   giscus: { repo:"", repoId:"", category:"Comments", categoryId:"" }
 };
 const EMOJI = ["❤️","🔥","😂","✨"];
+
+/* ===== роботизированные руки ===== */
+(function(){
+  const NS = "http://www.w3.org/2000/svg";
+  const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); if(parent) parent.appendChild(e); return e; };
+  const BG = "#06120d", BLACK = "#050505", GREY = "#8a8f8c";
+
+  function ribs(g, d, step){
+    const probe = mk("path", {d}, g); const len = probe.getTotalLength(); probe.remove();
+    const p = mk("path", {d}, null);
+    for(let l = 26; l < len - 22; l += step){
+      const a = p.getPointAtLength(l), b = p.getPointAtLength(l + 1);
+      const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      mk("path", {d:"M-1,-9 Q6,0 -1,9", fill:"none", stroke:GREY, "stroke-width":3, "stroke-linecap":"round",
+        transform:`translate(${a.x},${a.y}) rotate(${ang})`}, g);
+    }
+  }
+  function hand(g, x, y){
+    mk("circle", {cx:x, cy:y, r:19, fill:BLACK}, g);
+    mk("circle", {cx:x, cy:y, r:12, fill:"none", stroke:GREY, "stroke-width":3}, g);
+    mk("circle", {cx:x, cy:y, r:4, fill:"#b43a3f"}, g);
+  }
+  function build(host){
+    const svg = mk("svg", {viewBox:"0 0 300 300", focusable:"false"}, host);
+    const A = "M-30,45 C110,35 150,150 262,160";
+    const B = "M45,-30 C35,110 150,150 160,262";
+    // рука B внизу
+    mk("path", {d:B, fill:"none", stroke:BLACK, "stroke-width":24, "stroke-linecap":"round"}, svg);
+    ribs(svg, B, 16);
+    hand(svg, 160, 262);
+    // рука A сверху, с контуром цвета фона, чтобы казалось, что она переплетена поверх B
+    mk("path", {d:A, fill:"none", stroke:BG, "stroke-width":34, "stroke-linecap":"round"}, svg);
+    mk("path", {d:A, fill:"none", stroke:BLACK, "stroke-width":24, "stroke-linecap":"round"}, svg);
+    ribs(svg, A, 16);
+    hand(svg, 262, 160);
+  }
+  document.querySelectorAll(".corner").forEach(build);
+})();
+
+/* ===== музыка: включается только по кнопке ===== */
+(function(){
+  const a = document.getElementById("bgm"), b = document.getElementById("music");
+  a.volume = 0.3;
+  b.addEventListener("click", async () => {
+    if(a.paused){
+      try{ await a.play(); b.setAttribute("aria-pressed","true"); b.textContent = "♪ Выключить"; }
+      catch(e){ b.textContent = "Музыки нет"; b.disabled = true; }
+    } else { a.pause(); b.setAttribute("aria-pressed","false"); b.textContent = "♪ Музыка"; }
+  });
+  a.addEventListener("error", () => { b.textContent = "Музыки нет"; b.disabled = true; });
+})();
+
+/* ===== лента ===== */
 let posts = [], counts = {};
 const mine = JSON.parse(localStorage.getItem("mine") || "{}");
 
