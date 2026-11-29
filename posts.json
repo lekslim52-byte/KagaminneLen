@@ -4,7 +4,7 @@
     "date": "2026-11-29",
     "title": "Привет!",
     "text": "Это мой сайт. Здесь я буду выкладывать анонсы, заметки, видео и фото. Заходите, когда захотите.",
-    "pinned": true,
+    "pinned": false,
     "media": []
   },
   {
@@ -14,5 +14,18 @@
     "text": "fff",
     "pinned": false,
     "media": []
+  },
+  {
+    "id": "mx27kyjz",
+    "date": "2026-11-29",
+    "title": "АЛЁ",
+    "text": "РАБОТАЕТ???",
+    "pinned": true,
+    "media": [
+      {
+        "type": "video",
+        "src": "media/mx27kyjz-_.mp4"
+      }
+    ]
   }
 ]
