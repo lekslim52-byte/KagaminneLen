@@ -49,6 +49,12 @@ small{color:var(--muted)}
   <input id="repo" type="text" value="KagaminneLen" autocomplete="off">
   <label for="token">Токен доступа</label>
   <input id="token" type="password" autocomplete="off">
+  <label for="tgtoken">Токен Telegram-бота (для уведомлений, можно пустым)</label>
+  <input id="tgtoken" type="password" autocomplete="off" placeholder="123456789:AA...">
+  <label for="tgchat">Telegram-канал</label>
+  <input id="tgchat" type="text" autocomplete="off" value="@KagaminneLenn" placeholder="@имя_канала">
+  <label for="siteurl">Адрес сайта (попадёт в сообщение)</label>
+  <input id="siteurl" type="text" autocomplete="off" value="https://lekslim52-byte.github.io/KagaminneLen/">
   <p><button type="button" id="load">Загрузить мои записи</button></p>
   <small>Токен хранится только в этом браузере. Никому его не показывай.</small>
 </fieldset>
@@ -66,6 +72,7 @@ small{color:var(--muted)}
   <label for="files">Добавить фото и видео</label>
   <input id="files" type="file" accept="image/*,video/*" multiple>
   <label><input id="pin" type="checkbox"> Закрепить как анонс (прошлый закреплённый откроется)</label>
+  <label><input id="tgsend" type="checkbox" checked> Отправить уведомление в Telegram (только для новых записей)</label>
   <p><button id="go" class="main" type="submit">Опубликовать</button></p>
   <div id="msg" role="status"></div>
 </form>
@@ -200,11 +207,35 @@ $("f").addEventListener("submit", async e => {
       }
     }, wasEditing ? "Изменить запись" : "Новая запись");
     for(const s of removeSrc) await deleteFile(s);
-    msg((wasEditing?"Сохранено":"Опубликовано")+". На сайте изменения появятся через 1–2 минуты.","ok");
+    let tgNote = "";
+    if(!wasEditing && $("tgsend").checked && $("tgtoken").value.trim()){
+      try{ await sendTelegram($("title").value.trim(), $("text").value.trim(), pinned); tgNote = " Уведомление в Telegram отправлено."; }
+      catch(e){ tgNote = " Запись сохранена, но в Telegram отправить не вышло: "+e.message; }
+    }
+    msg((wasEditing?"Сохранено":"Опубликовано")+". На сайте изменения появятся через 1–2 минуты."+tgNote, tgNote.includes("не вышло")?"err":"ok");
     cancelEdit();
   }catch(err){ msg(err.message,"err"); }
   $("go").disabled = false;
 });
+
+/* ===== Telegram: токен бота хранится только в этом браузере ===== */
+["tgtoken","tgchat","siteurl"].forEach(k => {
+  const v = localStorage.getItem("tg_"+k); if(v) $(k).value = v;
+  $(k).addEventListener("change", () => localStorage.setItem("tg_"+k, $(k).value.trim()));
+});
+async function sendTelegram(title, text, pinned){
+  const token = $("tgtoken").value.trim(), chat = $("tgchat").value.trim(), url = $("siteurl").value.trim();
+  if(!/^\d+:[\w-]+$/.test(token)) throw new Error("токен бота выглядит неправильно");
+  if(!chat) throw new Error("не указан канал");
+  localStorage.setItem("tg_tgtoken", token); localStorage.setItem("tg_tgchat", chat); localStorage.setItem("tg_siteurl", url);
+  const body = (pinned ? "Новый анонс" : "Новый пост") + (title ? ": " + title : "")
+    + (text ? "\n\n" + text.slice(0,300) + (text.length > 300 ? "…" : "") : "")
+    + (url ? "\n\n" + url : "");
+  const r = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({chat_id:chat, text:body})});
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok || !j.ok) throw new Error(j.description || ("Telegram ответил " + r.status));
+}
 
 if($("token").value) reload();
 </script>
