@@ -4,28 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Новая запись</title>
+<title>Управление записями</title>
 <style>
-:root{--bg:#161225;--card:#211a38;--line:#3a2e5c;--text:#ece6ff;--muted:#a79ccb;--acc:#f2b8a0;color-scheme:dark}
+:root{--bg:#161225;--card:#211a38;--line:#3a2e5c;--text:#ece6ff;--muted:#a79ccb;--acc:#f2b8a0;--danger:#ff9a9a;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
-main{max-width:640px;margin:0 auto;padding:28px 18px}
+main{max-width:720px;margin:0 auto;padding:28px 18px 60px}
 h1{font:700 2rem Georgia,serif;margin:0 0 16px}
+h2{font:700 1.3rem Georgia,serif;margin:32px 0 10px}
 fieldset{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0 0 18px;padding:14px 16px}
 legend{padding:0 6px;color:var(--muted)}
 label{display:block;margin:10px 0 4px}
-input[type=text],input[type=password],textarea{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+input[type=text],input[type=password],input[type=date],textarea{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
 textarea{min-height:160px;resize:vertical}
-button{font:inherit;cursor:pointer;background:var(--acc);color:#2a1630;border:0;border-radius:10px;padding:10px 22px;font-weight:600}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:transparent;color:var(--text);border-radius:10px;padding:7px 14px}
+button:hover{border-color:var(--acc)}
+button.main{background:var(--acc);color:#2a1630;border:0;font-weight:600;padding:10px 22px}
+button.del{color:var(--danger)}
 button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 #msg{margin-top:14px;min-height:1.5em}
-.err{color:#ff9a9a}.ok{color:#9ad8a0}
+.err{color:var(--danger)}.ok{color:#9ad8a0}
 small{color:var(--muted)}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.item.pin{border-color:var(--acc)}
+.item h3{margin:0;font:700 1.15rem Georgia,serif}
+.item .meta{color:var(--muted);font-size:.88rem}
+.item p{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.item .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.mediaedit{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
+.mediaedit label{display:flex;gap:6px;align-items:center;margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:.9rem}
+#editbar{display:none;background:#2a2147;border:1px solid var(--acc);border-radius:10px;padding:8px 12px;margin-bottom:10px}
 </style>
 </head>
 <body>
 <main>
-<h1>Новая запись</h1>
+<h1>Записи</h1>
 
 <fieldset>
   <legend>Подключение к GitHub (один раз)</legend>
@@ -35,66 +49,164 @@ small{color:var(--muted)}
   <input id="repo" type="text" value="KagaminneLen" autocomplete="off">
   <label for="token">Токен доступа</label>
   <input id="token" type="password" autocomplete="off">
+  <p><button type="button" id="load">Загрузить мои записи</button></p>
   <small>Токен хранится только в этом браузере. Никому его не показывай.</small>
 </fieldset>
 
+<h2 id="formtitle">Новая запись</h2>
+<div id="editbar">Редактируешь запись. <button type="button" id="cancel">Отменить</button></div>
 <form id="f">
   <label for="title">Заголовок (можно пустой)</label>
   <input id="title" type="text">
+  <label for="date">Дата</label>
+  <input id="date" type="date">
   <label for="text">Текст</label>
   <textarea id="text"></textarea>
-  <label for="files">Фото и видео</label>
+  <div id="oldmedia"></div>
+  <label for="files">Добавить фото и видео</label>
   <input id="files" type="file" accept="image/*,video/*" multiple>
   <label><input id="pin" type="checkbox"> Закрепить как анонс (прошлый закреплённый откроется)</label>
-  <p><button id="go" type="submit">Опубликовать</button></p>
+  <p><button id="go" class="main" type="submit">Опубликовать</button></p>
   <div id="msg" role="status"></div>
 </form>
+
+<h2>Уже опубликованные</h2>
+<div id="list"><small>Нажми «Загрузить мои записи».</small></div>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
 ["owner","repo","token"].forEach(k => { const v = localStorage.getItem("gh_"+k); if(v) $(k).value = v; });
+$("date").value = new Date().toISOString().slice(0,10);
+
+let posts = [], editing = null;
 
 const msg = (t, cls="") => { $("msg").className = cls; $("msg").textContent = t; };
 const b64 = buf => { let s="", b=new Uint8Array(buf); for(let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(s); };
 const utf8b64 = str => b64(new TextEncoder().encode(str));
 const fromB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,"")), c => c.charCodeAt(0)));
+const need = () => { if(!$("owner").value.trim() || !$("repo").value.trim() || !$("token").value.trim()) throw new Error("Заполни имя аккаунта, репозиторий и токен."); };
+const save = () => ["owner","repo","token"].forEach(k => localStorage.setItem("gh_"+k, $(k).value.trim()));
 
 async function gh(path, opt={}){
+  need();
   const r = await fetch(`https://api.github.com/repos/${$("owner").value.trim()}/${$("repo").value.trim()}/contents/${path}`, {...opt,
     headers:{Authorization:"Bearer "+$("token").value.trim(), Accept:"application/vnd.github+json", ...(opt.headers||{})}});
-  if(!r.ok && !(opt.allow404 && r.status===404)) throw new Error("GitHub ответил "+r.status+(r.status===401?": проверь токен":r.status===404?": проверь имя аккаунта и репозитория":r.status===422?": файл с таким именем уже есть":""));
+  if(!r.ok) throw new Error("GitHub ответил "+r.status+(r.status===401?": проверь токен":r.status===404?": проверь имя аккаунта, репозиторий и права токена":r.status===409||r.status===422?": данные устарели, нажми «Загрузить мои записи» и повтори":""));
   return r;
 }
+async function readPosts(){ const j = await (await gh("posts.json?ref=main&t="+Date.now())).json(); return {list:JSON.parse(fromB64(j.content)), sha:j.sha}; }
+async function writePosts(list, sha, message){
+  await gh("posts.json", {method:"PUT", body:JSON.stringify({message, content:utf8b64(JSON.stringify(list,null,2)), sha})});
+}
+async function deleteFile(path){
+  try{ const j = await (await gh(path)).json(); await gh(path, {method:"DELETE", body:JSON.stringify({message:"Удалить файл", sha:j.sha})}); }catch(e){}
+}
+const sorted = l => [...l].sort((a,b) => (b.pinned?1:0)-(a.pinned?1:0) || (b.date>a.date?1:b.date<a.date?-1:0));
+
+function renderList(){
+  const box = $("list"); box.textContent = "";
+  if(!posts.length){ box.innerHTML = "<small>Записей пока нет.</small>"; return; }
+  sorted(posts).forEach(p => {
+    const d = document.createElement("div"); d.className = "item"+(p.pinned?" pin":"");
+    const h = document.createElement("h3"); h.textContent = (p.pinned?"📌 ":"")+(p.title||"Без заголовка");
+    const m = document.createElement("div"); m.className = "meta"; m.textContent = p.date+(p.media&&p.media.length?" · файлов: "+p.media.length:"");
+    const t = document.createElement("p"); t.textContent = (p.text||"").slice(0,200)+((p.text||"").length>200?"…":"");
+    const a = document.createElement("div"); a.className = "acts";
+    const mk = (label, fn, cls="") => { const b = document.createElement("button"); b.type="button"; b.textContent=label; if(cls) b.className=cls; b.onclick=()=>fn(p); a.appendChild(b); };
+    mk(p.pinned?"Открепить":"Закрепить", togglePin);
+    mk("Изменить", startEdit);
+    mk("Удалить", remove, "del");
+    d.append(h,m,t,a); box.appendChild(d);
+  });
+}
+
+async function reload(){
+  try{ save(); const r = await readPosts(); posts = r.list; renderList(); msg(""); }
+  catch(e){ msg(e.message,"err"); }
+}
+$("load").onclick = reload;
+
+async function mutate(fn, message){
+  const r = await readPosts(); posts = r.list;
+  fn(posts);
+  await writePosts(posts, r.sha, message);
+  renderList();
+}
+
+async function togglePin(p){
+  try{
+    await mutate(list => { const x = list.find(i => i.id===p.id); const on = !x.pinned; list.forEach(i => i.pinned=false); x.pinned = on; }, "Закрепление");
+    msg("Готово. На сайте изменится через 1–2 минуты.","ok");
+  }catch(e){ msg(e.message,"err"); }
+}
+
+async function remove(p){
+  if(!confirm("Удалить запись «"+(p.title||p.text||"без заголовка").slice(0,40)+"»? Файлы к ней тоже удалятся.")) return;
+  try{
+    await mutate(list => { list.splice(list.findIndex(i => i.id===p.id),1); }, "Удалить запись");
+    for(const m of (p.media||[])) await deleteFile(m.src);
+    if(editing===p.id) cancelEdit();
+    msg("Запись удалена. На сайте она исчезнет через 1–2 минуты.","ok");
+  }catch(e){ msg(e.message,"err"); }
+}
+
+function startEdit(p){
+  editing = p.id;
+  $("title").value = p.title||""; $("text").value = p.text||""; $("date").value = p.date; $("pin").checked = !!p.pinned;
+  $("formtitle").textContent = "Редактирование"; $("go").textContent = "Сохранить изменения"; $("editbar").style.display = "block";
+  const box = $("oldmedia"); box.textContent = "";
+  if((p.media||[]).length){
+    const l = document.createElement("div"); l.textContent = "Файлы записи (отметь, что убрать):"; box.appendChild(l);
+    const w = document.createElement("div"); w.className = "mediaedit";
+    p.media.forEach(m => { const lab = document.createElement("label"); const c = document.createElement("input"); c.type="checkbox"; c.value=m.src;
+      lab.append(c, document.createTextNode(m.src.split("/").pop().replace(/^[a-z0-9]+-/,""))); w.appendChild(lab); });
+    box.appendChild(w);
+  }
+  window.scrollTo({top:$("formtitle").offsetTop-20, behavior:"smooth"});
+}
+function cancelEdit(){
+  editing = null; $("f").reset(); $("date").value = new Date().toISOString().slice(0,10); $("oldmedia").textContent = "";
+  $("formtitle").textContent = "Новая запись"; $("go").textContent = "Опубликовать"; $("editbar").style.display = "none";
+}
+$("cancel").onclick = cancelEdit;
 
 $("f").addEventListener("submit", async e => {
   e.preventDefault();
-  if(!$("owner").value.trim() || !$("repo").value.trim() || !$("token").value.trim()){ msg("Заполни имя аккаунта, репозиторий и токен.","err"); return; }
-  if(!$("title").value.trim() && !$("text").value.trim() && !$("files").files.length){ msg("Добавь заголовок, текст или файл.","err"); return; }
-  ["owner","repo","token"].forEach(k => localStorage.setItem("gh_"+k, $(k).value.trim()));
+  const removeSrc = [...document.querySelectorAll("#oldmedia input:checked")].map(c => c.value);
+  if(!$("title").value.trim() && !$("text").value.trim() && !$("files").files.length && !(editing && posts.find(p=>p.id===editing).media.length-removeSrc.length>0)){ msg("Добавь заголовок, текст или файл.","err"); return; }
   $("go").disabled = true;
   try{
-    const id = Date.now().toString(36), media = [];
+    need(); save();
+    const id = editing || Date.now().toString(36), media = [];
     for(const f of $("files").files){
       if(f.size > 95*1024*1024) throw new Error(`«${f.name}» больше 95 МБ. Залей такое видео на YouTube.`);
       msg("Загружаю «"+f.name+"»…");
       const safe = f.name.replace(/[^\w.\-]+/g,"_");
-      const path = `media/${id}-${safe}`;
+      const path = `media/${Date.now().toString(36)}-${safe}`;
       await gh(path, {method:"PUT", body:JSON.stringify({message:"Файл: "+safe, content:b64(await f.arrayBuffer())})});
       media.push({type:f.type.startsWith("video")?"video":"image", src:path});
     }
     msg("Сохраняю запись…");
-    const cur = await (await gh("posts.json")).json();
-    const posts = JSON.parse(fromB64(cur.content));
-    const pinned = $("pin").checked;
-    if(pinned) posts.forEach(p => p.pinned = false);
-    posts.push({id, date:new Date().toISOString().slice(0,10), title:$("title").value.trim(), text:$("text").value.trim(), pinned, media});
-    await gh("posts.json", {method:"PUT", body:JSON.stringify({message:"Новая запись", content:utf8b64(JSON.stringify(posts,null,2)), sha:cur.sha})});
-    msg("Опубликовано. На сайте запись появится через 1–2 минуты.","ok");
-    $("f").reset();
+    const pinned = $("pin").checked, wasEditing = editing;
+    await mutate(list => {
+      if(pinned) list.forEach(p => p.pinned = false);
+      if(wasEditing){
+        const x = list.find(p => p.id===wasEditing);
+        Object.assign(x, {title:$("title").value.trim(), text:$("text").value.trim(), date:$("date").value, pinned});
+        x.media = (x.media||[]).filter(m => !removeSrc.includes(m.src)).concat(media);
+      } else {
+        list.push({id, date:$("date").value, title:$("title").value.trim(), text:$("text").value.trim(), pinned, media});
+      }
+    }, wasEditing ? "Изменить запись" : "Новая запись");
+    for(const s of removeSrc) await deleteFile(s);
+    msg((wasEditing?"Сохранено":"Опубликовано")+". На сайте изменения появятся через 1–2 минуты.","ok");
+    cancelEdit();
   }catch(err){ msg(err.message,"err"); }
   $("go").disabled = false;
 });
+
+if($("token").value) reload();
 </script>
 </body>
 </html>
