@@ -228,11 +228,11 @@ async function sendTelegram(title, text, pinned){
   if(!/^\d+:[\w-]+$/.test(token)) throw new Error("токен бота выглядит неправильно");
   if(!chat) throw new Error("не указан канал");
   localStorage.setItem("tg_tgtoken", token); localStorage.setItem("tg_tgchat", chat); localStorage.setItem("tg_siteurl", url);
-  const body = (pinned ? "Новый анонс" : "Новый пост") + (title ? ": " + title : "")
-    + (text ? "\n\n" + text.slice(0,300) + (text.length > 300 ? "…" : "") : "")
-    + (url ? "\n\n" + url : "");
+  const safeUrl = url.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+  const body = "Опубликован новый пост на " + (url ? '<a href="' + safeUrl + '">сайте</a>' : "сайте");
   const r = await fetch("https://api.telegram.org/bot" + token + "/sendMessage", {
-    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({chat_id:chat, text:body})});
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({chat_id:chat, text:body, parse_mode:"HTML", link_preview_options:{is_disabled:true}})});
   const j = await r.json().catch(() => ({}));
   if(!r.ok || !j.ok) throw new Error(j.description || ("Telegram ответил " + r.status));
 }
