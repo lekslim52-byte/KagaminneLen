@@ -21,13 +21,16 @@ body{margin:0;min-height:100vh;color:var(--text);font:17px/1.65 "Segoe UI",syste
 .br{bottom:0;right:0;transform:scaleX(-1)}
 .tl{top:0;left:0;transform:scaleY(-1)}
 .tr{top:0;right:0;transform:scale(-1,-1)}
-.orb{position:absolute;top:50%;width:clamp(180px,calc((100vw - 720px) * .4),420px);aspect-ratio:1.15/1;border-radius:50%;
- background:#64252a;opacity:.28;animation:pulse 9s ease-in-out infinite}
-.orb.l{left:calc((100vw - 720px) / 4);transform:translate(-50%,-50%)}
-.orb.r{left:calc(100vw - (100vw - 720px) / 4);transform:translate(-50%,-50%);animation-delay:-4.5s}
-@keyframes pulse{0%,100%{opacity:.2}50%{opacity:.42}}
-@media (prefers-reduced-motion:reduce){.orb{animation:none;opacity:.3}}
-@media (max-width:900px){.orb{display:none}}
+/* глаза: стоят вплотную к колонке с записями, но в свободном поле по бокам, поэтому панель их не перекрывает */
+.eye{position:absolute;top:42%;width:clamp(120px,calc((100vw - 720px) / 2 - 70px),320px);aspect-ratio:290/170;
+ opacity:.3;animation:pulse 9s ease-in-out infinite;filter:drop-shadow(0 0 16px rgba(120,30,36,.55))}
+.eye svg{width:100%;height:100%;display:block}
+.eye path{fill:#7a2429}
+.eye.l{right:calc(50vw + 384px)}
+.eye.r{left:calc(50vw + 384px);transform:scaleX(-1);animation-delay:-4.5s}
+@keyframes pulse{0%,100%{opacity:.2}50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.eye{animation:none;opacity:.32}}
+@media (max-width:1100px){.eye{display:none}}
 
 /* ===== контент ===== */
 header,main,footer{position:relative;z-index:1;max-width:720px;margin:0 auto;padding-left:18px;padding-right:18px}
@@ -57,7 +60,8 @@ footer{margin-top:30px;margin-bottom:30px;color:var(--muted);font-size:.85rem}
 </head>
 <body>
 <div class="deco" aria-hidden="true">
-  <div class="orb l"></div><div class="orb r"></div>
+  <div class="eye l"><svg viewBox="0 0 290 170" focusable="false"><path d="M16,140 C40,118 62,92 82,66 C108,32 140,20 178,19 C206,19 224,30 244,52 C258,67 268,80 272,92 C273,96 272,98 268,100 C244,108 218,108 196,118 C170,130 150,144 120,151 C90,157 50,150 16,140 Z"/></svg></div>
+  <div class="eye r"><svg viewBox="0 0 290 170" focusable="false"><path d="M16,140 C40,118 62,92 82,66 C108,32 140,20 178,19 C206,19 224,30 244,52 C258,67 268,80 272,92 C273,96 272,98 268,100 C244,108 218,108 196,118 C170,130 150,144 120,151 C90,157 50,150 16,140 Z"/></svg></div>
   <div class="corner tl"></div><div class="corner tr"></div>
   <div class="corner bl"></div><div class="corner br"></div>
 </div>
