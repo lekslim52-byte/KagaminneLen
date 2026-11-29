@@ -38,6 +38,9 @@ header{padding-top:44px;padding-bottom:8px}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 h1{font:700 clamp(2.2rem,7vw,3.2rem)/1.05 Georgia,"Palatino Linotype",serif;margin:0 0 6px;color:#e6f7ec}
 .tag{color:var(--muted);margin:0 0 20px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#notify{display:none;font:inherit;font-size:.9rem;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;white-space:nowrap;text-decoration:none}
+#notify:hover{border-color:var(--acc)}
 #music{font:inherit;font-size:.9rem;cursor:pointer;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;white-space:nowrap}
 #music:hover{border-color:var(--acc)}
 #music[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
@@ -72,7 +75,10 @@ footer{margin-top:30px;margin-bottom:30px;color:var(--muted);font-size:.85rem}
       <h1>Лен</h1>
       <p class="tag">Анонсы, заметки, видео и фото. Всё, что я делаю, здесь.</p>
     </div>
-    <button id="music" type="button" aria-pressed="false">♪ Музыка</button>
+    <div class="btns">
+      <a id="notify" href="#" target="_blank" rel="noopener">🔔 Уведомления</a>
+      <button id="music" type="button" aria-pressed="false">♪ Музыка</button>
+    </div>
   </div>
   <input id="q" type="search" placeholder="Поиск по записям" aria-label="Поиск по записям">
 </header>
@@ -83,11 +89,17 @@ footer{margin-top:30px;margin-bottom:30px;color:var(--muted);font-size:.85rem}
 <script>
 /* ===== НАСТРОЙКИ (заполняются один раз, см. README) ===== */
 const CONFIG = {
+  telegramUrl: "https://t.me/KagaminneLenn",      // ссылка на твой Telegram-канал, например https://t.me/имя_канала
   supabaseUrl: "",      // https://xxxx.supabase.co
   supabaseKey: "",      // anon public key
   giscus: { repo:"", repoId:"", category:"Comments", categoryId:"" }
 };
 const EMOJI = ["❤️","🔥","😂","✨"];
+
+/* кнопка «Уведомления» появляется, когда указана ссылка на канал */
+if(/^https:\/\/t\.me\/[\w+\/-]+$/.test(CONFIG.telegramUrl)){
+  const n = document.getElementById("notify"); n.href = CONFIG.telegramUrl; n.style.display = "inline-block";
+}
 
 /* ===== роботизированные руки: две руки выходят снизу, идут дугой за левый край и переплетаются ===== */
 (function(){
